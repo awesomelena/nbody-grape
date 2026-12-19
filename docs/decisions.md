@@ -1,0 +1,1 @@
+Here will be written crucial decisions regarding the code, for future references.

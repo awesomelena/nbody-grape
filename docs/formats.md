@@ -1,0 +1,1 @@
+Here will be written and possibly explained why, all used number formats.

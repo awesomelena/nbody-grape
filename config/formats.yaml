@@ -1,0 +1,27 @@
+# source of number formats!
+
+pos:            # position x, y, z
+  bits: 64
+  frac: 48      # Q16.48 signed
+  signed: 1
+
+time:           # int time (t_j, t_now, dt)
+  bits: 64
+  frac: 40      # 2^-40
+
+sf:             # soft float in chain: 1 sign + EXP + MAN bits
+  exp_bits: 8
+  man_bits: 16  
+  bias: 127
+
+acc:            
+  bits: 64
+  guard_bits: 6 
+
+rsqrt:
+  index_bits: 9 
+
+limits:
+  n_max: 4096   # memory depth of body j
+  p_max: 8      # max num of chain
+  idx_bits: 16  # width of id body
