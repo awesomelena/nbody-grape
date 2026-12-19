@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pyyaml numpy cocotb
-      - run: echo "TODO: instaliraj Verilator >= 5.036"
+      - run: echo "TODO - install Verilator 5.036 or newer"
       - run: make model
       - run: make tb T=sf_mul
       - run: make tb T=rsqrt
