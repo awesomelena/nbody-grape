@@ -1,4 +1,4 @@
-# nbody-grape
+# nbody-grape -> WIP
 
 Hardware accelerator (like GRAPE-6) for direct N-body simulation of star clusters.
 
