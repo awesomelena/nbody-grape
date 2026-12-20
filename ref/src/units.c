@@ -1,0 +1,13 @@
+#include <math.h>
+#include "../include/units.h"
+
+void units_init(units_t *u, double M_total_msun, double r_vir_pc) {
+    // todo
+    u->M_msun = M_total_msun;
+    u->r_pc = r_vir_pc;
+    u->v_kms = 0;
+    u->t_myr = 0;
+}
+
+double units_t_to_myr(const units_t *u, double t_nbody) { return t_nbody * u->t_myr; }
+double units_v_to_kms(const units_t *u, double v_nbody) { return v_nbody * u->v_kms; }

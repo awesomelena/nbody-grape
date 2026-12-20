@@ -2,11 +2,13 @@ model/include/nbm_formats.h
 rtl/pkg/nbody_formats_pkg.sv
 tb/common/formats.py
 
-#build
+# build
 *.o
 *.a
 *.so
 ref/nbody
+ref/tests/test_*
+!ref/tests/test_*.c
 sw/nbody_hw
 model/tests/test_rsqrt_exhaustive
 tb/sim_build/
@@ -15,7 +17,7 @@ tb/results.xml
 *.vcd
 __pycache__/
 
-#vivado
+# vivado
 fpga/ooc_*/
 .Xil/
 *.jou

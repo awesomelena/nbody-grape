@@ -1,9 +1,9 @@
-PY ?= python3
-VIVADO ?= vivado
-PERIOD ?= 4.0
-TOP ?= sf_mul
+PY      ?= python3
+VIVADO  ?= vivado
+PERIOD  ?= 4.0
+TOP     ?= sf_mul
 
-.PHONY: all gen ref model test-model tb ooc clean
+.PHONY: all gen ref model test-model test-ref tb ooc clean
 
 all: ref test-model
 
@@ -17,11 +17,17 @@ ref: model
 	$(MAKE) -C ref
 
 test-model: model
-	$(MAKE) -C test-model
+	$(MAKE) -C model test
 
+# beginniing tests
+test-ref: model
+	$(MAKE) -C ref test
+
+# make tb T=sf_mul  -> tb/arith/test_sf_mul.py nad rtl/arith/sf_mul.sv
 tb: model
 	$(MAKE) -C tb T=$(T)
 
+# make ooc TOP=sf_mul PERIOD=4.0
 ooc: gen
 	$(VIVADO) -mode batch -nojournal -nolog -source fpga/ooc.tcl -tclargs $(TOP) $(PERIOD)
 
