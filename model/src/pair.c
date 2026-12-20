@@ -1,5 +1,5 @@
 #include <stdio.h>
-#include "nbm.h"
+#include "../include/nbm.h"
 
 static int trace_i = -1, trace_j = -1;
 void nbm_trace_set(int i_id, int j_id) { trace_i = i_id; trace_j = j_id; }

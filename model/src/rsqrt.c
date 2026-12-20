@@ -1,4 +1,4 @@
-#include "nbm.h"
+#include "../include/nbm.h"
 /* #include "rsqrt_table.h"   todo */
 
 sf_t nbm_rsqrt(const nbm_cfg_t *c, sf_t r2) {

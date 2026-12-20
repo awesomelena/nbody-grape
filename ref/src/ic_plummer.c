@@ -1,6 +1,6 @@
 #include <math.h>
 #include <stdlib.h>
-#include "nbody.h"
+#include "../include/nbody.h"
 
 static uint64_t rs[4];
 

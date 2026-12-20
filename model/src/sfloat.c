@@ -1,5 +1,5 @@
 #include <math.h>
-#include "nbm.h"
+#include "../include/nbm.h"
 
 static inline uint32_t mask(int bits) { return (bits >= 32) ? 0xFFFFFFFFu : ((1u << bits) - 1u); }
 

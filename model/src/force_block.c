@@ -1,5 +1,5 @@
 #include <string.h>
-#include "nbm.h"
+#include "../include/nbm.h"
 
 void nbm_force_block(const nbm_cfg_t *c, const nbm_jrec_t *jmem, int n, const nbm_ipart_t *ip, int n_act, uint64_t t_now, sf_t eps2, nbm_result_t *out)
 {

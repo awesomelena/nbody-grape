@@ -38,7 +38,7 @@ test: $(TEST_BIN)
 	if [ $$fail -eq 0 ]; then echo "SVI TESTOVI FAZE 0 PROLAZE"; \
 	else echo "$$fail test(a) pada"; exit 1; fi
 
-test-%: tests/test_%
+$(addprefix test-,$(TESTS)): test-%: tests/test_%
 	./tests/test_$*
 
 clean:

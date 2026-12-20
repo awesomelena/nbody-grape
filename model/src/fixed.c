@@ -1,4 +1,4 @@
-#include "nbm.h"
+#include "../include/nbm.h"
 
 void nbm_cfg_default(nbm_cfg_t *c) {
     c->sf_exp_bits = NBM_SF_EXP_BITS;
