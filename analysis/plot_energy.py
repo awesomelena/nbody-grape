@@ -16,7 +16,7 @@ def main():
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=(8, 7), sharex=True)
     for p in a.files:
         d = load(p)
-        ax1.semilogy(d["t"], [abs(x) + 1e-300 for x in d["dE_rel"]], label=p)
+        ax1.semilogy(d["t"], [max(abs(x), 1e-16) for x in d["dE_rel"]], label=p)
         for k, ls in (("r10", ":"), ("r50", "-"), ("r90", "--")):
             ax2.semilogy(d["t"], d[k], ls, label=f"{p} {k}")
     ax1.set_ylabel("|dE / E0|")
