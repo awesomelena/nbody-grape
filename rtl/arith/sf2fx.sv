@@ -5,7 +5,7 @@ module sf2fx
     input logic rst,
     input logic in_valid,
     input sf_t a,
-    input scaled_t scale,
+    input scale_t scale,
     output logic out_valid,
     output acc_t y,
     output logic ovf

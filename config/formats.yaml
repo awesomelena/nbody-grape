@@ -24,4 +24,4 @@ rsqrt:
 limits:
   n_max: 4096   # memory depth of body j
   p_max: 8      # max num of chain
-  idx_bits: 16  # width of id body
+  id_bits: 16  # width of id body

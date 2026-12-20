@@ -1,7 +1,8 @@
 #include <stdlib.h>
 #include <string.h>
-#include "nbody.h"
-#include "nbm.h"
+#include <math.h>
+#include "../include/nbody.h"
+#include "../../model/include/nbm.h"
 
 static int ref_init(backend_t *be, const system_t *s) { (void)be; (void)s; return 0; }
 static int ref_load_j(backend_t *be, const system_t *s, const int *id, int cnt) { (void)be; (void)s; (void)id; (void)cnt; return 0; } 

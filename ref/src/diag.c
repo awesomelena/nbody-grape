@@ -1,10 +1,18 @@
 #include <math.h>
-#include "nbody.h"
+#include <stdlib.h>
+#include "../include/nbody.h"
+#include "../include/external.h"
 
 double diag_energy(const system_t *s, double *kin, double *pot) {
     // todo
     (void)s;
     *kin = 0; *pot = 0;
+    return 0;
+}
+
+double diag_ext_energy(const system_t *s, const struct ext *e) {
+    // todo
+    (void)s; (void)e;
     return 0;
 }
 

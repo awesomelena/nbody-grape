@@ -2,7 +2,7 @@ module fx2sf
     import nbody_types_pkg::*;
 #(
     parameter int IN_W = 64,
-    parameter int FRAC = 48,
+    parameter int FRAC = 48
 ) (
     input logic clk,
     input logic rst,
