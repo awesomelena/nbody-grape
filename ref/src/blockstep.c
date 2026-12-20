@@ -1,6 +1,6 @@
+#include <assert.h>
 #include <math.h>
 #include <stdlib.h>
-#include <assert.h>
 #include "../include/nbody.h"
 
 double t_to_double(uint64_t t) {
@@ -37,12 +37,11 @@ uint64_t blk_quantize(uint64_t t, uint64_t dt_old, double dt_want, uint64_t dt_m
 
 struct sched {
     int levels;
-    int n;
     uint64_t dt_max;
-    int **bucket;
-    int *len;
+    int *head;
+    int *next;
+    int *prev;
     int *lvl;
-    int *pos;
 };
 
 static uint64_t next_multiple(uint64_t t, uint64_t step) {
@@ -60,20 +59,19 @@ static int dt_to_level(const sched_t *q, uint64_t dt) {
     return k;
 }
 
-static void bucket_add(sched_t *q, int k, int i) {
-    int pos = q->len[k]++;
-    q->bucket[k][pos] = i;
+static void list_add(sched_t *q, int k, int i) {
+    q->prev[i] = -1;
+    q->next[i] = q->head[k];
+    if (q->head[k] != -1) q->prev[q->head[k]] = i;
+    q->head[k] = i;
     q->lvl[i] = k;
-    q->pos[i] = pos;
 }
 
-static void bucket_remove(sched_t *q, int i) {
+static void list_remove(sched_t *q, int i) {
     int k = q->lvl[i];
-    int pos = q->pos[i];
-    int last_body = q->bucket[k][--q->len[k]];
-
-    q->bucket[k][pos] = last_body;
-    q->pos[last_body] = pos;
+    if (q->prev[i] != -1) q->next[q->prev[i]] = q->next[i];
+    else                  q->head[k] = q->next[i];
+    if (q->next[i] != -1) q->prev[q->next[i]] = q->prev[i];
 }
 
 sched_t *sched_create(const system_t *s) {
@@ -88,49 +86,39 @@ sched_t *sched_create(const system_t *s) {
         levels++;
 
     q->levels = levels;
-    q->n = s->n;
     q->dt_max = s->dt_max;
 
-    q->bucket = calloc((size_t)levels, sizeof *q->bucket);
-    q->len    = calloc((size_t)levels, sizeof *q->len);
-    q->lvl    = malloc((size_t)q->n * sizeof *q->lvl);
-    q->pos    = malloc((size_t)q->n * sizeof *q->pos);
-    if (!q->bucket || !q->len || !q->lvl || !q->pos) {
+    q->head = malloc((size_t)levels * sizeof *q->head);
+    q->next = malloc((size_t)s->n * sizeof *q->next);
+    q->prev = malloc((size_t)s->n * sizeof *q->prev);
+    q->lvl  = malloc((size_t)s->n * sizeof *q->lvl);
+    if (!q->head || !q->next || !q->prev || !q->lvl) {
         sched_destroy(q);
         return NULL;
     }
 
-    for (int k = 0; k < levels; k++) {
-        q->bucket[k] = malloc((size_t)q->n * sizeof *q->bucket[k]);
-        if (!q->bucket[k]) {
-            sched_destroy(q);
-            return NULL;
-        }
-    }
+    for (int k = 0; k < levels; k++)
+        q->head[k] = -1;
 
-    for (int i = 0; i < q->n; i++)
-        bucket_add(q, dt_to_level(q, s->b[i].dt), i);
+    for (int i = 0; i < s->n; i++)
+        list_add(q, dt_to_level(q, s->b[i].dt), i);
 
     return q;
 }
 
 void sched_destroy(sched_t *q) {
     if (!q) return;
-    if (q->bucket) {
-        for (int k = 0; k < q->levels; k++)
-            free(q->bucket[k]);
-        free(q->bucket);
-    }
-    free(q->len);
+    free(q->head);
+    free(q->next);
+    free(q->prev);
     free(q->lvl);
-    free(q->pos);
     free(q);
 }
 
 int sched_next(sched_t *q, const system_t *s, uint64_t *t_next, int *active) {
     uint64_t best = UINT64_MAX;
     for (int k = 0; k < q->levels; k++) {
-        if (q->len[k] == 0) continue;
+        if (q->head[k] == -1) continue;
         uint64_t end = next_multiple(s->t_now, q->dt_max >> k);
         if (end < best) best = end;
     }
@@ -141,10 +129,10 @@ int sched_next(sched_t *q, const system_t *s, uint64_t *t_next, int *active) {
 
     int count = 0;
     for (int k = 0; k < q->levels; k++) {
-        if (q->len[k] == 0) continue;
+        if (q->head[k] == -1) continue;
         if (next_multiple(s->t_now, q->dt_max >> k) != best) continue;
-        for (int j = 0; j < q->len[k]; j++)
-            active[count++] = q->bucket[k][j];
+        for (int i = q->head[k]; i != -1; i = q->next[i])
+            active[count++] = i;
     }
     *t_next = best;
     return count;
@@ -153,6 +141,6 @@ int sched_next(sched_t *q, const system_t *s, uint64_t *t_next, int *active) {
 void sched_update(sched_t *q, const system_t *s, int i) {
     int new_lvl = dt_to_level(q, s->b[i].dt);
     if (q->lvl[i] == new_lvl) return;
-    bucket_remove(q, i);
-    bucket_add(q, new_lvl, i);
+    list_remove(q, i);
+    list_add(q, new_lvl, i);
 }
