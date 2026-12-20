@@ -35,7 +35,7 @@ test: $(TEST_BIN)
 	@fail=0; for t in $(TESTS); do \
 	  echo "=== $$t"; ./tests/test_$$t || fail=$$((fail+1)); \
 	done; echo; \
-	if [ $$fail -eq 0 ]; then echo "SVI TESTOVI FAZE 0 PROLAZE"; \
+	if [ $$fail -eq 0 ]; then echo "all beginner tests pass"; \
 	else echo "$$fail test(a) pada"; exit 1; fi
 
 $(addprefix test-,$(TESTS)): test-%: tests/test_%

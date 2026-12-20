@@ -4,6 +4,26 @@
 #include "../include/nbody.h"
 #include "../include/external.h"
 
+static int compute_forces(integ_t *it, uint64_t t, int n) {
+    if (it->be->force(it->be, it->s, t, it->active,
+                      it->xi, it->vi, n, it->out) != 0)
+        return -1;
+
+    if (it->ext) {
+        double td = t_to_double(t);
+        for (int a = 0; a < n; a++) {
+            double ae[3], je[3];
+            ext_accel_jerk(it->ext, it->xi[a], it->vi[a], td, ae, je);
+            for (int k = 0; k < 3; k++) {
+                it->out[a].a[k]  += ae[k];
+                it->out[a].jk[k] += je[k];
+            }
+        }
+    }
+
+    return 0;
+}
+
 int integ_init(integ_t *it, system_t *s, backend_t *be, const struct ext *ext) {
     memset(it, 0, sizeof *it);
     it->s = s;
@@ -49,18 +69,18 @@ int integ_init(integ_t *it, system_t *s, backend_t *be, const struct ext *ext) {
         return -1;
     }
 
-    if (be->force(be, s, s->t_now, it->active, it->xi, it->vi, n, it->out) != 0) {
+    if (compute_forces(it, s->t_now, n) != 0) {
         integ_free(it);
         return -1;
     }
 
     for (int i = 0; i < n; i++) {
         for (int k = 0; k < 3; k++) {
-            s->b[i].a[k] = it->out[i].a[k];
+            s->b[i].a[k]  = it->out[i].a[k];
             s->b[i].jk[k] = it->out[i].jk[k];
         }
         s->b[i].phi = it->out[i].phi;
-        s->b[i].nn = it->out[i].nn;
+        s->b[i].nn  = it->out[i].nn;
 
         double dt_want = initial_dt(s->b[i].a, s->b[i].jk, s->eta_s);
         s->b[i].dt = blk_quantize(s->t_now, 0, dt_want, s->dt_min, s->dt_max);
@@ -93,7 +113,8 @@ int integ_block(integ_t *it) {
         hermite_predict(&s->b[i], tn, it->xi[a], it->vi[a]);
     }
 
-    if (be->force(be, s, tn, it->active, it->xi, it->vi, n, it->out) != 0) return -1;
+    if (compute_forces(it, tn, n) != 0)
+        return -1;
 
     double dt_min_d = t_to_double(s->dt_min);
     for (int a = 0; a < n; a++) {
@@ -158,8 +179,8 @@ void integ_shared_step(integ_t *it, uint64_t dt) {
         it->active[i] = i;
     }
 
-    if (it->be->force(it->be, s, tn, it->active, it->xi, it->vi, n, it->out) != 0) {
-        fprintf(stderr, "integ_shared_step: backend force failed\n");
+    if (compute_forces(it, tn, n) != 0) {
+        fprintf(stderr, "integ_shared_step: force computation failed\n");
         abort();
     }
 
@@ -176,7 +197,6 @@ void integ_shared_step(integ_t *it, uint64_t dt) {
 
     s->t_now = tn;
 }
-
 
 void integ_free(integ_t *it) {
     if (it->q) sched_destroy(it->q);

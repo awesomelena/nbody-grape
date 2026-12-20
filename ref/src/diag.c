@@ -31,9 +31,14 @@ double diag_energy(const system_t *s, double *kin, double *pot) {
 }
 
 double diag_ext_energy(const system_t *s, const struct ext *e) {
-    // todo
-    (void)s; (void)e;
-    return 0;
+    if (!e || !s || s->n <= 0) return 0.0;
+
+    double t = t_to_double(s->t_now);
+    double w_ext = 0.0;
+    for (int i = 0; i < s->n; i++) {
+        w_ext += s->b[i].m * ext_potential(e, s->b[i].x, t);
+    }
+    return w_ext;
 }
 
 typedef struct {
