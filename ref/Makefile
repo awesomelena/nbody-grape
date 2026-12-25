@@ -43,3 +43,8 @@ $(addprefix test-,$(TESTS)): test-%: tests/test_%
 
 clean:
 	rm -f src/*.o libref.a nbody $(TEST_BIN)
+
+
+.PHONY: test-model
+test-model: tests/test_model
+	./tests/test_model
