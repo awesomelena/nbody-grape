@@ -47,17 +47,17 @@ def main():
 
     with open(OUT / "sweep.csv", "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["backend", "man_bits", "index_bits", "seed", "dE_rel", "r10", "r50", "dsp_per_chain"])
+        w.writerow(["backend", "man_bits", "index_bits", "seed", "dE_rel", "r10", "r50", "dsp_per_chain", "n_blocks", "n_force"])
         for s in seeds:                                     # reference
             p = OUT / f"ref_s{s}.csv"
             run(a.n, a.tend, s, "ref", {}, p)
             r = last_row(p)
-            w.writerow(["ref", "", "", s, r and r["dE_rel"], r and r["r10"], r and r["r50"], ""])
+            w.writerow(["ref", "", "", s, r and r["dE_rel"], r and r["r10"], r and r["r50"], "", r and r["n_blocks"], r and r["n_force"]])
         for m, ib, s in itertools.product(map(int, a.man.split(",")), map(int, a.idx.split(",")), seeds):
             p = OUT / f"model_m{m}_i{ib}_s{s}.csv"
             run(a.n, a.tend, s, "model", {"NBM_MAN_BITS": m, "NBM_RSQRT_INDEX_BITS": ib}, p)
             r = last_row(p)
-            w.writerow(["model", m, ib, s, r and r["dE_rel"], r and r["r10"], r and r["r50"], dsp_estimate(m)])
+            w.writerow(["model", m, ib, s, r and r["dE_rel"], r and r["r10"], r and r["r50"], dsp_estimate(m), r and r["n_blocks"], r and r["n_force"]])
     print(f"zapisano: {OUT / 'sweep.csv'}")
     # todo
 

@@ -12,6 +12,8 @@ jobs:
       - run: pip install pyyaml numpy
       - run: make ref
       - run: make test-model
+      - run: make test-ref
+      - run: make -C ref test-model
 
   rtl:
     runs-on: ubuntu-latest
