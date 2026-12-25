@@ -3,7 +3,7 @@
 
 static inline uint32_t mask(int bits) { return (bits >= 32) ? 0xFFFFFFFFu : ((1u << bits) - 1u); }
 
-static sf_t norm_round(const nbm_cfg_t *c, unsigned sign, uint64_t mag, int e) {
+sf_t norm_round(const nbm_cfg_t *c, unsigned sign, uint64_t mag, int e) {
     if (mag == 0) return 0;
 
     int M = c->sf_man_bits;

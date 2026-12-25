@@ -1,3 +1,6 @@
+model/include/rsqrt_table.h
+rtl/arith/rsqrt_table.mem
+tb/rsqrt_table.mem
 model/include/nbm_formats.h
 rtl/pkg/nbody_formats_pkg.sv
 tb/common/formats.py

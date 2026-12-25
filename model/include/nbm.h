@@ -27,6 +27,7 @@ typedef uint32_t sf_t;
 
 sf_t sf_pack(const nbm_cfg_t *c, unsigned sign, unsigned exp, uint32_t man);
 void sf_unpack(const nbm_cfg_t *c, sf_t a, unsigned *sign, unsigned *exp, uint32_t *man);
+sf_t norm_round(const nbm_cfg_t *c, unsigned sign, uint64_t mag, int e);
 sf_t sf_from_double(const nbm_cfg_t *c, double x); 
 double sf_to_double(const nbm_cfg_t *c, sf_t a);
 

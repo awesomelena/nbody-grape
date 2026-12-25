@@ -9,6 +9,7 @@ all: ref test-model
 
 gen:
 	$(PY) scripts/gen_formats.py config/formats.yaml
+	$(PY) scripts/gen_rsqrt_table.py
 
 model: gen
 	$(MAKE) -C model
