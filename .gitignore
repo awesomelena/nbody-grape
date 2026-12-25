@@ -10,7 +10,8 @@ ref/nbody
 ref/tests/test_*
 !ref/tests/test_*.c
 sw/nbody_hw
-model/tests/test_rsqrt_exhaustive
+model/tests/test_*
+!model/tests/test_*.c
 tb/sim_build/
 tb/results.xml
 *.fst
