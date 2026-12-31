@@ -1,6 +1,6 @@
 Here will be written crucial decisions regarding the code, for future references.
 
-## ADR-004: Mantissa width of the short float
+## Mantissa width of the short float:
 
 **Status:** accepted (2026-12-25)
 

@@ -10,7 +10,13 @@ module lzc #(
     output logic [NW-1 : 0] n
 );
 
-    // todo: implementation
-    assign n = '0;
+    always_comb begin
+        n = NW'(W);
+        for (int i = 0; i < W; i++) begin
+            if (x[i]) begin
+                n = NW'(W - 1 - i);
+            end
+        end
+    end
 
 endmodule
