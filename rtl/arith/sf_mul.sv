@@ -14,7 +14,6 @@ module sf_mul
 
     localparam int PW = 2 * SF_SIG_BITS;
     localparam logic signed [11:0] BIAS_S = $signed(12'(SF_BIAS));
-    localparam logic signed [11:0] EXP_MAX = $signed(12'((1 << SF_EXP_BITS) - 1));
 
     logic sa, sb;
     logic [SF_EXP_BITS-1:0] ea_i, eb_i;
@@ -69,55 +68,74 @@ module sf_mul
         zero_r3 <= zero_r2;
     end
 
-    // normalization and rne
+    // normalization and rounding
     logic [SF_SIG_BITS-1:0] sig;
-    logic g, st, round_up;
-    logic [SF_SIG_BITS:0] sig_r;
-    logic signed [11:0] exp_norm, exp_fin;
-    logic [SF_MAN_BITS-1:0] man;
-    sf_t y_c;
-    logic ovf_c;
+    logic g, st;
+    logic signed [11:0] exp_norm;
 
     always_comb begin
         if (p_r3[PW-1]) begin
             sig = p_r3[PW-1:SF_MAN_BITS+1]; // p_r3[33:17]
-            g = p_r3[SF_MAN_BITS];        // p_r3[16]
-            st = |p_r3[SF_MAN_BITS-1:0];   // |p_r3[15:0]
+            g = p_r3[SF_MAN_BITS];          // p_r3[16]
+            st = |p_r3[SF_MAN_BITS-1:0];    // |p_r3[15:0]
             exp_norm = exp_r3 + 12'sd1;
         end else begin
             sig = p_r3[PW-2:SF_MAN_BITS];   // p_r3[32:16]
-            g = p_r3[SF_MAN_BITS-1];      // p_r3[15]
-            st  = |p_r3[SF_MAN_BITS-2:0];   // |p_r3[14:0]
+            g = p_r3[SF_MAN_BITS-1];        // p_r3[15]
+            st = |p_r3[SF_MAN_BITS-2:0];    // |p_r3[14:0]
             exp_norm = exp_r3;
-        end
-
-        round_up = g && (st || sig[0]);
-        sig_r = {1'b0, sig} + {{SF_SIG_BITS{1'b0}}, round_up};
-
-        if (sig_r[SF_SIG_BITS]) begin
-            man = sig_r[SF_MAN_BITS:1];
-            exp_fin = exp_norm + 12'sd1;
-        end else begin
-            man = sig_r[SF_MAN_BITS-1:0];
-            exp_fin = exp_norm;
-        end
-
-        if (zero_r3 || exp_fin <= 12'sd0) begin
-            y_c = '0;
-            ovf_c = 1'b0;
-        end else if (exp_fin > EXP_MAX) begin
-            y_c = {sy_r3, {SF_EXP_BITS{1'b1}}, {SF_MAN_BITS{1'b1}}};
-            ovf_c = 1'b1;
-        end else begin
-            y_c = {sy_r3, exp_fin[SF_EXP_BITS-1:0], man};
-            ovf_c = 1'b0;
         end
     end
 
     // reg 4
+    logic [SF_SIG_BITS-1:0] sig_r4;
+    logic round_r4;
+    logic ones_r4;
+    logic signed [11:0] exp_r4;
+    logic sy_r4;
+    logic zero_r4;
+
     always_ff @(posedge clk) begin
-        y <= y_c;
-        ovf <= ovf_c;
+        sig_r4 <= sig;
+        round_r4 <= g && (st || sig[0]);
+        ones_r4 <= &sig;
+        exp_r4 <= exp_norm;
+        sy_r4 <= sy_r3;
+        zero_r4 <= zero_r3;
+    end
+
+    // reg 5: rounding and exponent correction
+    // rounding overflows only when sig is all ones; man is then 0
+    logic [SF_MAN_BITS-1:0] man_r5;
+    logic signed [11:0] exp_r5;
+    logic sy_r5;
+    logic zero_r5;
+
+    always_ff @(posedge clk) begin
+        man_r5 <= sig_r4[SF_MAN_BITS-1:0] + SF_MAN_BITS'(round_r4);
+        exp_r5 <= exp_r4 + $signed({11'd0, round_r4 && ones_r4});
+        sy_r5 <= sy_r4;
+        zero_r5 <= zero_r4;
+    end
+
+    // range check
+    logic under, over;
+
+    always_comb begin
+        under = zero_r5 || exp_r5[11] || (exp_r5 == '0);   // exp <= 0
+        over = !under && (|exp_r5[10:SF_EXP_BITS]);        // exp > 255
+    end
+
+    // reg 6
+    always_ff @(posedge clk) begin
+        ovf <= over;
+        if (under) begin
+            y <= '0;
+        end else if (over) begin
+            y <= {sy_r5, {SF_EXP_BITS{1'b1}}, {SF_MAN_BITS{1'b1}}};
+        end else begin
+            y <= {sy_r5, exp_r5[SF_EXP_BITS-1:0], man_r5};
+        end
     end
 
     pipe_delay #(.W(1), .D(LAT_SF_MUL), .RESET(1'b1)) u_v (

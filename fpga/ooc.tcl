@@ -28,7 +28,7 @@ report_drc                -file $out/drc.rpt
 
 set wns  [get_property SLACK [get_timing_paths -max_paths 1 -nworst 1 -setup]]
 set fmax [expr {1000.0 / ($period - $wns)}]
-set dsp  [llength [get_cells -hier -filter {PRIMITIVE_TYPE =~ ARITHMETIC.DSP.*}]]
+set dsp  [llength [get_cells -hier -filter {REF_NAME =~ DSP48*}]]
 puts "OOC $top @ $period ns: WNS = $wns ns, fmax ~ [format %.1f $fmax] MHz, DSP = $dsp"
 puts "reports: $out"
 # TODO
