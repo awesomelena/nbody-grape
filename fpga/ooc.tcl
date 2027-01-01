@@ -9,7 +9,7 @@ read_verilog -sv [list \
   $root/rtl/pkg/nbody_formats_pkg.sv \
   $root/rtl/pkg/nbody_types_pkg.sv ]
 read_verilog -sv [glob $root/rtl/common/*.sv $root/rtl/arith/*.sv $root/rtl/core/*.sv $root/rtl/axi/*.sv]
-# TODO
+read_mem $root/rtl/arith/rsqrt_table.mem  
 
 synth_design -top $top -part $part -mode out_of_context -flatten_hierarchy rebuilt \
   -verilog_define NB_USE_XPM

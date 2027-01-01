@@ -53,7 +53,7 @@ package nbody_types_pkg;
     localparam int LAT_SF_MUL = 6;
     localparam int LAT_SF_ADD = 13;
     localparam int LAT_SF2FX = 8;
-    localparam int LAT_RSQRT = 6;
+    localparam int LAT_RSQRT = 8;
     localparam int LAT_ACC = 2;
 
     localparam int LAT_JPRED = 0;

@@ -35,3 +35,12 @@ with double (1.9e-6 vs 3.9e-7).
 
 **Not tested:** N > 256, more than 2 seeds, long runs. With the IMF, 18 bits gave a
 3x smaller error than 16, so this should be checked again for clusters with a wide mass range.
+
+## HDL implementation results (for now)
+| Block | Latency | WNS at 4ns | fmax | DSP | BRAM |
+| --- | --- | --- | --- | --- | --- |
+| sf_mul | 6 | +0.754 ns | 308 MHz | 1 | 0 |
+| fx2sf | 9 | +0.204 ns | 263 MHz | 0 | 0 |
+| sf2fx | 8 | +0.404 ns | 278 MHz | 0 | 0 |
+| sf_add | 13 | +0.348 ns | 274 MHz | 0 | 0 |
+| rsqrt | 8 | +0.160 ns | 260 MHz | 1 | 1 
