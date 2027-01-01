@@ -12,99 +12,223 @@ module sf_add
 );
 
     localparam int MA_W = SF_SIG_BITS + 3;    // 20 (1 + 16 + G, R, S)
+    localparam int WIDE_W = 2 * MA_W;           // 40
     localparam int SUM_W = MA_W + 1;           // 21
-    localparam int DW = $clog2(MA_W);       // 5
     localparam int LZC_NW = $clog2(SUM_W + 1);  // 5
-    localparam logic signed [11:0] EXP_MAX = $signed(12'((1 << SF_EXP_BITS) - 1));
 
-    sf_t big, sml;
-    logic s_big, s_sml, sub;
-    logic [SF_EXP_BITS-1:0] e_big, e_sml, d;
-    logic [SF_MAN_BITS-1:0] man_big, man_sml;
-    logic [MA_W-1:0] ma, mb, mb_sh, lost_mask;
-    logic sticky;
-    logic [SUM_W-1:0] sum;
+    // reg 1
+    sf_t a_r1, b_r1;
 
-    always_comb begin
-        if (a[SF_BITS-2:0] >= b[SF_BITS-2:0]) begin
-            big = a;
-            sml = b;
-        end else begin
-            big = b;
-            sml = a;
-        end
-
-        s_big = big[SF_BITS-1];
-        e_big = big[SF_BITS-2:SF_MAN_BITS];
-        man_big = big[SF_MAN_BITS-1:0];
-
-        s_sml = sml[SF_BITS-1];
-        e_sml = sml[SF_BITS-2:SF_MAN_BITS];
-        man_sml = sml[SF_MAN_BITS-1:0];
-
-        ma = {1'b1, man_big, 3'b000};
-        mb = (e_sml == '0) ? '0 : {1'b1, man_sml, 3'b000};
-
-        d = e_big - e_sml;
-        lost_mask = '0;
-        sticky = 1'b0;
-        if (d >= SF_EXP_BITS'(MA_W)) begin
-            mb_sh = {{(MA_W-1){1'b0}}, |mb};
-        end else begin
-            lost_mask = ({{(MA_W-1){1'b0}}, 1'b1} << d[DW-1:0]) - {{(MA_W-1){1'b0}}, 1'b1};
-            sticky = |(mb & lost_mask);
-            mb_sh = (mb >> d[DW-1:0]) | {{(MA_W-1){1'b0}}, sticky};
-        end
-
-        sub = s_big ^ s_sml;
-        sum = sub ? ({1'b0, ma} - {1'b0, mb_sh})
-                  : ({1'b0, ma} + {1'b0, mb_sh});
+    always_ff @(posedge clk) begin
+        a_r1 <= a;
+        b_r1 <= b;
     end
 
-    logic [LZC_NW-1:0] lz;
-    lzc #(.W(SUM_W)) u_lzc (
-        .x(sum),
-        .n(lz)
-    );
+    // reg 1b: comparison only
+    sf_t a_r1b, b_r1b;
+    logic swap_r1b;
 
-    logic [SUM_W-1:0] v;
-    logic [SF_SIG_BITS-1:0] sig;
-    logic g, st, round_up, carry;
-    logic [SF_MAN_BITS-1:0] man;
-    logic signed [11:0] exp;
-    sf_t y_c;
+    always_ff @(posedge clk) begin
+        a_r1b <= a_r1;
+        b_r1b <= b_r1;
+        swap_r1b <= (a_r1[SF_BITS-2:0] < b_r1[SF_BITS-2:0]);
+    end
+
+    // reg 2: swap
+    sf_t big_r2, sml_r2;
+
+    always_ff @(posedge clk) begin
+        big_r2 <= swap_r1b ? b_r1b : a_r1b;
+        sml_r2 <= swap_r1b ? a_r1b : b_r1b;
+    end
+
+    
+    logic s_big_c, s_sml_c;
+    logic [SF_EXP_BITS-1:0] e_big_c, e_sml_c, d_c;
+    logic [SF_MAN_BITS-1:0] man_big_c, man_sml_c;
 
     always_comb begin
-        v = sum << lz;
+        s_big_c = big_r2[SF_BITS-1];
+        e_big_c = big_r2[SF_BITS-2:SF_MAN_BITS];
+        man_big_c = big_r2[SF_MAN_BITS-1:0];
 
-        sig = v[SUM_W-1 -: SF_SIG_BITS];       // v[20:4]
-        g = v[SUM_W-1-SF_SIG_BITS];          // v[3]
-        st = |v[SUM_W-2-SF_SIG_BITS:0];       // |v[2:0]
+        s_sml_c = sml_r2[SF_BITS-1];
+        e_sml_c = sml_r2[SF_BITS-2:SF_MAN_BITS];
+        man_sml_c = sml_r2[SF_MAN_BITS-1:0];
 
-        round_up = g && (st || sig[0]);
-        carry = round_up && (&sig);
-        man = sig[SF_MAN_BITS-1:0] + {{(SF_MAN_BITS-1){1'b0}}, round_up};
+        d_c = e_big_c - e_sml_c;
+    end
 
-        exp = $signed({{(12 - SF_EXP_BITS){1'b0}}, e_big})
-            + 12'sd1
-            - $signed({{(12 - LZC_NW){1'b0}}, lz})
-            + $signed({11'b0, carry});
+    // reg 3
+    logic s_r3, sub_r3, zero_r3;
+    logic [SF_EXP_BITS-1:0] e_r3;
+    logic [MA_W-1:0] ma_r3, mb_r3;
+    logic [4:0] k_r3;
 
-        if (e_big == '0 || sum == '0 || exp <= 12'sd0) begin
-            y_c = '0;
-        end else if (exp > EXP_MAX) begin
-            y_c = {s_big, {SF_EXP_BITS{1'b1}}, {SF_MAN_BITS{1'b1}}};
+    always_ff @(posedge clk) begin
+        s_r3 <= s_big_c;
+        sub_r3 <= s_big_c ^ s_sml_c;
+        zero_r3 <= (e_big_c == '0);
+        e_r3 <= e_big_c;
+        ma_r3 <= {1'b1, man_big_c, 3'b000};
+        mb_r3 <= (e_sml_c == '0) ? '0 : {1'b1, man_sml_c, 3'b000};
+        k_r3 <= d_c[4:0] | {5{|d_c[7:5]}};
+    end
+
+    // reg 4
+    logic s_r4, sub_r4, zero_r4;
+    logic [SF_EXP_BITS-1:0] e_r4;
+    logic [MA_W-1:0] ma_r4;
+    logic [1:0] klo_r4;
+    logic [WIDE_W-1:0] wide_r4;
+
+    always_ff @(posedge clk) begin
+        s_r4 <= s_r3;
+        sub_r4 <= sub_r3;
+        zero_r4 <= zero_r3;
+        e_r4 <= e_r3;
+        ma_r4 <= ma_r3;
+        klo_r4 <= k_r3[1:0];
+        wide_r4 <= {mb_r3, {MA_W{1'b0}}} >> {k_r3[4:2], 2'b00};
+    end
+
+    // reg 5
+    logic s_r5, sub_r5, zero_r5;
+    logic [SF_EXP_BITS-1:0] e_r5;
+    logic [MA_W-1:0] ma_r5;
+    logic [WIDE_W-1:0] wide_r5;
+
+    always_ff @(posedge clk) begin
+        s_r5 <= s_r4;
+        sub_r5 <= sub_r4;
+        zero_r5 <= zero_r4;
+        e_r5 <= e_r4;
+        ma_r5 <= ma_r4;
+        wide_r5 <= wide_r4 >> klo_r4;
+    end
+
+    // reg 6
+    logic s_r6, sub_r6, zero_r6;
+    logic [SF_EXP_BITS-1:0] e_r6;
+    logic [MA_W-1:0] ma_r6, mb_r6;
+
+    always_ff @(posedge clk) begin
+        s_r6 <= s_r5;
+        sub_r6 <= sub_r5;
+        zero_r6 <= zero_r5;
+        e_r6 <= e_r5;
+        ma_r6 <= ma_r5;
+        mb_r6 <= {wide_r5[WIDE_W-1:MA_W+1], |wide_r5[MA_W:0]};
+    end
+
+    // reg 7
+    logic s_r7, zero_r7;
+    logic [SF_EXP_BITS-1:0] e_r7;
+    logic [SUM_W-1:0] sum_r7;
+
+    always_ff @(posedge clk) begin
+        s_r7 <= s_r6;
+        zero_r7 <= zero_r6;
+        e_r7 <= e_r6;
+        sum_r7 <= {1'b0, ma_r6}
+                 + ({1'b0, mb_r6} ^ {SUM_W{sub_r6}})
+                 + {{(SUM_W-1){1'b0}}, sub_r6};
+    end
+
+    logic [LZC_NW-1:0] lz_c;
+    lzc #(.W(SUM_W)) u_lzc (
+        .x(sum_r7),
+        .n(lz_c)
+    );
+
+    // reg 8
+    logic s_r8, zero_r8;
+    logic [SF_EXP_BITS-1:0] e_r8;
+    logic [SUM_W-1:0] sum_r8;
+    logic [LZC_NW-1:0] lz_r8;
+
+    always_ff @(posedge clk) begin
+        s_r8 <= s_r7;
+        zero_r8 <= zero_r7;
+        e_r8 <= e_r7;
+        sum_r8 <= sum_r7;
+        lz_r8 <= lz_c;
+    end
+
+    // reg 9
+    logic s_r9, zero_r9;
+    logic [SUM_W-1:0] v_r9;
+    logic signed [11:0] exp_r9;
+
+    always_ff @(posedge clk) begin
+        s_r9 <= s_r8;
+        zero_r9 <= zero_r8;
+        v_r9 <= sum_r8 << lz_r8;
+        exp_r9 <= $signed({{(12 - SF_EXP_BITS){1'b0}}, e_r8})
+                 + 12'sd1
+                 - $signed({{(12 - LZC_NW){1'b0}}, lz_r8});
+    end
+
+    logic [SF_SIG_BITS-1:0] sig;
+    logic g, st;
+
+    always_comb begin
+        sig = v_r9[SUM_W-1 -: SF_SIG_BITS]; // v_r9[20:4]
+        g = v_r9[SUM_W-1-SF_SIG_BITS];    // v_r9[3]
+        st = |v_r9[SUM_W-2-SF_SIG_BITS:0]; // |v_r9[2:0]
+    end
+
+    // reg 10
+    logic [SF_SIG_BITS-1:0] sig_r10;
+    logic round_r10;
+    logic ones_r10;
+    logic signed [11:0] exp_r10;
+    logic s_r10;
+    logic zero_r10;
+
+    always_ff @(posedge clk) begin
+        sig_r10 <= sig;
+        round_r10 <= g && (st || sig[0]);
+        ones_r10 <= &sig;
+        exp_r10 <= exp_r9;
+        s_r10 <= s_r9;
+        zero_r10 <= zero_r9 || !v_r9[SUM_W-1];
+    end
+
+    // reg 11
+    logic [SF_MAN_BITS-1:0] man_r11;
+    logic signed [11:0] exp_r11;
+    logic s_r11;
+    logic zero_r11;
+
+    always_ff @(posedge clk) begin
+        man_r11 <= sig_r10[SF_MAN_BITS-1:0] + SF_MAN_BITS'(round_r10);
+        exp_r11 <= exp_r10 + $signed({11'd0, round_r10 && ones_r10});
+        s_r11 <= s_r10;
+        zero_r11 <= zero_r10;
+    end
+
+    
+    logic under, over;
+
+    always_comb begin
+        under = zero_r11 || exp_r11[11] || (exp_r11 == '0); // exp <= 0
+        over  = !under && (|exp_r11[10:SF_EXP_BITS]);       // exp > 255
+    end
+
+    // reg 12
+    always_ff @(posedge clk) begin
+        if (under) begin
+            y <= '0;
+        end else if (over) begin
+            y <= {s_r11, {SF_EXP_BITS{1'b1}}, {SF_MAN_BITS{1'b1}}};
         end else begin
-            y_c = {s_big, exp[SF_EXP_BITS-1:0], man};
+            y <= {s_r11, exp_r11[SF_EXP_BITS-1:0], man_r11};
         end
     end
 
     pipe_delay #(.W(1), .D(LAT_SF_ADD), .RESET(1'b1)) u_v (
         .clk(clk), .rst(rst), .d(in_valid), .q(out_valid)
-    );
-
-    pipe_delay #(.W(SF_BITS), .D(LAT_SF_ADD), .RESET(1'b0)) u_d (
-        .clk(clk), .rst(rst), .d(y_c), .q(y)
     );
 
 endmodule

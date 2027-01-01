@@ -51,7 +51,7 @@ package nbody_types_pkg;
     // todo: resolving latencies
     localparam int LAT_FX2SF = 9;
     localparam int LAT_SF_MUL = 6;
-    localparam int LAT_SF_ADD = 5;
+    localparam int LAT_SF_ADD = 13;
     localparam int LAT_SF2FX = 8;
     localparam int LAT_RSQRT = 6;
     localparam int LAT_ACC = 2;
