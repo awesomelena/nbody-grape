@@ -26,5 +26,7 @@ fpga/ooc_*/
 .Xil/
 *.jou
 *.log
+clockInfo.txt
+dfx_runtime.txt
 
 runs/
