@@ -17,61 +17,121 @@ module sf2fx
     localparam acc_t MAX_POS = $signed({1'b0, {(ACC_BITS-1){1'b1}}});
     localparam acc_t MIN_NEG = $signed({1'b1, {(ACC_BITS-1){1'b0}}});
 
-    logic s;
-    logic [SF_EXP_BITS-1:0] e;
-    logic [SF_MAN_BITS-1:0] m;
-    logic signed [17:0] t;
-    logic [5:0] k;
-    logic [WW-1:0] wide;
-    logic g, st, round_up;
-    logic [ACC_BITS-1:0] mag;
-    acc_t y_c;
-    logic ovf_c;
-    logic [ACC_BITS:0] q_d;
+    // reg 1
+    logic s_r1;
+    logic [SF_EXP_BITS-1:0] e_r1;
+    logic [SF_MAN_BITS-1:0] m_r1;
+    scale_t scale_r1;
+
+    always_ff @(posedge clk) begin
+        s_r1 <= a[SF_BITS-1];
+        e_r1 <= a[SF_BITS-2:SF_MAN_BITS];
+        m_r1 <= a[SF_MAN_BITS-1:0];
+        scale_r1 <= scale;
+    end
+
+    // reg 2
+    logic s_r2;
+    logic [SF_MAN_BITS-1:0] m_r2;
+    logic zero_r2;
+    logic signed [17:0] t_r2;
+
+    always_ff @(posedge clk) begin
+        s_r2 <= s_r1;
+        m_r2 <= m_r1;
+        zero_r2 <= (e_r1 == '0);
+        t_r2 <= $signed({{(18 - SF_EXP_BITS){1'b0}}, e_r1})
+                 - BIAS_S
+                 + $signed({{2{scale_r1[15]}}, scale_r1});
+    end
+
+    // reg 3
+    logic s_r3;
+    logic [SF_MAN_BITS-1:0] m_r3;
+    logic [5:0] k_r3;
+    logic under_r3, over_r3, exact_r3;
+
+    always_ff @(posedge clk) begin
+        s_r3 <= s_r2;
+        m_r3 <= m_r2;
+        k_r3 <= t_r2[5:0] + 6'd1;
+        under_r3 <= zero_r2 || (t_r2 < -18'sd1);
+        over_r3 <= (t_r2 > 18'sd62);
+        exact_r3 <= s_r2 && (t_r2 == 18'sd63) && (m_r2 == '0); // -2^63
+    end
+
+    // reg 4
+    logic s_r4, under_r4, over_r4, exact_r4;
+    logic [1:0] klo_r4;
+    logic [WW-1:0] wide_r4;
+
+    always_ff @(posedge clk) begin
+        s_r4 <= s_r3;
+        under_r4 <= under_r3;
+        over_r4 <= over_r3;
+        exact_r4 <= exact_r3;
+        klo_r4 <= k_r3[1:0];
+        wide_r4 <= {{(ACC_BITS-1){1'b0}}, 1'b1, m_r3} << {k_r3[5:2], 2'b00};
+    end
+
+    // reg 5
+    logic s_r5, under_r5, over_r5, exact_r5;
+    logic [WW-1:0] wide_r5;
+
+    always_ff @(posedge clk) begin
+        s_r5 <= s_r4;
+        under_r5 <= under_r4;
+        over_r5 <= over_r4;
+        exact_r5 <= exact_r4;
+        wide_r5 <= wide_r4 << klo_r4;
+    end
+
+    // reg 6
+    logic g_c, st_c, round_c;
+    logic s_r6, under_r6, over_r6, exact_r6;
+    logic [ACC_BITS-1:0] q_x_r6;
+    logic cin_r6;
 
     always_comb begin
-        s = a[SF_BITS-1];
-        e = a[SF_BITS-2:SF_MAN_BITS];
-        m = a[SF_MAN_BITS-1:0];
+        g_c = wide_r5[SF_MAN_BITS];                  // wide_r5[16]
+        st_c = |wide_r5[SF_MAN_BITS-1:0];             // |wide_r5[15:0]
+        round_c = g_c && (st_c || wide_r5[SF_SIG_BITS]); // wide_r5[17]
+    end
 
-        // 18 bita: e - bias in [-127, 128] + scale in [-32768, 32767]
-        t = $signed({{(18 - SF_EXP_BITS){1'b0}}, e})
-          - BIAS_S
-          + $signed({{2{scale[15]}}, scale});
+    always_ff @(posedge clk) begin
+        s_r6 <= s_r5;
+        under_r6 <= under_r5;
+        over_r6 <= over_r5;
+        exact_r6 <= exact_r5;
+        q_x_r6 <= {1'b0, wide_r5[WW-1:SF_SIG_BITS]} ^ {ACC_BITS{s_r5}};
+        cin_r6 <= round_c ^ s_r5;
+    end
 
-        k = 6'(t + 18'sd1);
-        wide = {{(ACC_BITS-1){1'b0}}, 1'b1, m} << k;
+    // reg 7
+    logic s_r7, under_r7, over_r7, exact_r7;
+    logic [ACC_BITS-1:0] res_r7;
 
-        g = wide[SF_MAN_BITS];              // wide[16]
-        st = |wide[SF_MAN_BITS-1:0];         // |wide[15:0]
-        round_up = g && (st || wide[SF_SIG_BITS]); // wide[17]
+    always_ff @(posedge clk) begin
+        s_r7 <= s_r6;
+        under_r7 <= under_r6;
+        over_r7 <= over_r6;
+        exact_r7 <= exact_r6;
+        res_r7 <= q_x_r6 + {{(ACC_BITS-1){1'b0}}, cin_r6};
+    end
 
-        mag = {1'b0, wide[WW-1:SF_SIG_BITS]} + {{(ACC_BITS-1){1'b0}}, round_up};
-
-        if (e == '0 || t < -18'sd1) begin
-            y_c = '0;
-            ovf_c = 1'b0;
-        end else if (t > 18'sd62) begin
-            if (!s) begin
-                y_c = MAX_POS;
-                ovf_c = 1'b1;
-            end else begin
-                y_c = MIN_NEG;
-                ovf_c = !(t == 18'sd63 && m == '0);
-            end
-        end else begin
-            y_c = s ? $signed(~mag + {{(ACC_BITS-1){1'b0}}, 1'b1}) : $signed(mag);
-            ovf_c = 1'b0;
-        end
+    // reg 8
+    always_ff @(posedge clk) begin
+        ovf <= !under_r7 && over_r7 && !exact_r7;
+        if (under_r7)
+            y <= '0;
+        else if (over_r7)
+            y <= s_r7 ? MIN_NEG : MAX_POS;
+        else
+            y <= $signed(res_r7);
     end
 
     pipe_delay #(.W(1), .D(LAT_SF2FX), .RESET(1'b1)) u_v (
         .clk(clk), .rst(rst), .d(in_valid), .q(out_valid)
     );
-
-    pipe_delay #(.W(ACC_BITS + 1), .D(LAT_SF2FX), .RESET(1'b0)) u_d (
-        .clk(clk), .rst(rst), .d({ovf_c, y_c}), .q(q_d)
-    );
-    assign {ovf, y} = q_d;
 
 endmodule
